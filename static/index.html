@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fire Detection System</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f0f0f; color: #f0f0f0; }
+    header { background: linear-gradient(135deg, #c0392b, #e74c3c); padding: 24px; text-align: center; }
+    header h1 { font-size: 2rem; }
+    header p { opacity: 0.85; margin-top: 6px; }
+    .container { max-width: 800px; margin: 40px auto; padding: 0 20px; }
+    .card { background: #1a1a1a; border-radius: 12px; padding: 28px; margin-bottom: 24px; border: 1px solid #2a2a2a; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+    .tab { padding: 8px 20px; border-radius: 6px; cursor: pointer; border: 1px solid #2a2a2a; background: #1a1a1a; color: #aaa; }
+    .tab.active { background: #e74c3c; color: white; border-color: #e74c3c; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .upload-area { border: 2px dashed #e74c3c; border-radius: 10px; padding: 40px; text-align: center; cursor: pointer; transition: 0.3s; }
+    .upload-area:hover { background: #2a1a1a; }
+    .upload-area input { display: none; }
+    .btn { background: #e74c3c; color: white; border: none; padding: 12px 32px; border-radius: 8px; font-size: 1rem; cursor: pointer; margin-top: 16px; width: 100%; transition: 0.2s; }
+    .btn:hover { background: #c0392b; }
+    .btn:disabled { background: #555; cursor: not-allowed; }
+    #preview { max-width: 100%; border-radius: 8px; margin-top: 12px; display: none; }
+    .risk-badge { font-size: 1.3rem; font-weight: bold; padding: 12px 20px; border-radius: 8px; margin: 16px 0; text-align: center; }
+    .risk-BAHAYA { background: #3c0a0a; border: 2px solid #e74c3c; }
+    .risk-AMAN { background: #0a2e0a; border: 2px solid #27ae60; }
+    .prob-bar { margin: 6px 0; }
+    .prob-label { display: flex; justify-content: space-between; margin-bottom: 3px; font-size: 0.9rem; }
+    .bar-bg { background: #2a2a2a; border-radius: 4px; height: 10px; }
+    .bar-fill { height: 10px; border-radius: 4px; transition: width 0.6s ease; }
+    .bar-fire { background: #e74c3c; }
+    .bar-non_fire { background: #27ae60; }
+    .loader { text-align: center; padding: 20px; display: none; }
+    .spinner { border: 4px solid #2a2a2a; border-top: 4px solid #e74c3c; border-radius: 50%; width: 40px; height: 40px; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .batch-result { background: #111; border-radius: 8px; padding: 12px 16px; margin: 8px 0; display: flex; justify-content: space-between; align-items: center; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>🔥 Fire Detection System</h1>
+  <p>Deteksi kebakaran otomatis menggunakan Deep Learning – Transfer Learning</p>
+</header>
+
+<div class="container">
+  <div class="card">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('single')">Single Image</div>
+      <div class="tab" onclick="switchTab('batch')">Batch Prediction</div>
+    </div>
+
+    <div class="tab-content active" id="tab-single">
+      <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+        <label>📁 Klik untuk upload gambar (JPG/PNG)</label>
+        <input type="file" id="fileInput" accept="image/*" onchange="previewImage(event)">
+        <img id="preview">
+      </div>
+      <button class="btn" id="btnPredict" onclick="predict()" disabled>🔍 Deteksi Sekarang</button>
+      <div class="loader" id="loader"><div class="spinner"></div><p>Menganalisis gambar...</p></div>
+      <div id="result-box" style="display:none">
+        <div class="risk-badge" id="risk-badge"></div>
+        <div id="prob-bars"></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-batch">
+      <div class="upload-area" onclick="document.getElementById('batchInput').click()">
+        <label>📁 Upload beberapa gambar sekaligus</label>
+        <input type="file" id="batchInput" accept="image/*" multiple onchange="updateBatchCount(event)">
+        <p id="batch-count" style="color:#aaa; margin-top:8px"></p>
+      </div>
+      <button class="btn" id="btnBatch" onclick="predictBatch()" disabled>🔍 Deteksi Semua</button>
+      <div class="loader" id="loader-batch"><div class="spinner"></div><p>Memproses...</p></div>
+      <div id="batch-results"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['single','batch'][i]===name));
+  document.querySelectorAll('.tab-content').forEach((t,i) => t.classList.toggle('active', ['tab-single','tab-batch'][i]==='tab-'+name));
+}
+function previewImage(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => { const img = document.getElementById('preview'); img.src = ev.target.result; img.style.display = 'block'; };
+  reader.readAsDataURL(file);
+  document.getElementById('btnPredict').disabled = false;
+  document.getElementById('result-box').style.display = 'none';
+}
+function updateBatchCount(e) {
+  document.getElementById('batch-count').textContent = `${e.target.files.length} file dipilih`;
+  document.getElementById('btnBatch').disabled = e.target.files.length === 0;
+}
+async function predict() {
+  const file = document.getElementById('fileInput').files[0]; if (!file) return;
+  document.getElementById('loader').style.display = 'block';
+  document.getElementById('result-box').style.display = 'none';
+  document.getElementById('btnPredict').disabled = true;
+  const form = new FormData(); form.append('file', file);
+  const res = await fetch('/predict', { method: 'POST', body: form });
+  const data = await res.json();
+  document.getElementById('loader').style.display = 'none';
+  document.getElementById('btnPredict').disabled = false;
+  const rc = data.risk_level.includes('BAHAYA') ? 'BAHAYA' : 'AMAN';
+  document.getElementById('risk-badge').className = `risk-badge risk-${rc}`;
+  document.getElementById('risk-badge').innerHTML = `${data.risk_level}<br><small>${data.risk_message}</small><br><small>Confidence: ${data.confidence}%</small>`;
+  const barsHtml = Object.entries(data.all_probabilities).map(([label, prob]) => {
+    const cls = label === 'fire_images' ? 'fire' : 'non_fire';
+    return `<div class="prob-bar"><div class="prob-label"><span>${label}</span><span>${prob}%</span></div><div class="bar-bg"><div class="bar-fill bar-${cls}" style="width:${prob}%"></div></div></div>`;
+  }).join('');
+  document.getElementById('prob-bars').innerHTML = barsHtml;
+  document.getElementById('result-box').style.display = 'block';
+}
+async function predictBatch() {
+  const files = document.getElementById('batchInput').files; if (!files.length) return;
+  document.getElementById('loader-batch').style.display = 'block';
+  document.getElementById('batch-results').innerHTML = '';
+  document.getElementById('btnBatch').disabled = true;
+  const form = new FormData();
+  for (const f of files) form.append('files', f);
+  const res = await fetch('/predict-batch', { method: 'POST', body: form });
+  const data = await res.json();
+  document.getElementById('loader-batch').style.display = 'none';
+  document.getElementById('btnBatch').disabled = false;
+  const html = data.results.map(r => {
+    const rc = r.risk_level.includes('BAHAYA') ? '#e74c3c' : '#27ae60';
+    return `<div class="batch-result"><span>${r.filename}</span><span style="color:${rc};font-weight:bold">${r.risk_level} — ${r.label} (${r.confidence}%)</span></div>`;
+  }).join('');
+  document.getElementById('batch-results').innerHTML = `<h3 style="margin:16px 0 8px">Hasil (${data.total} gambar)</h3>${html}`;
+}
+</script>
+</body>
+</html>

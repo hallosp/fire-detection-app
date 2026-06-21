@@ -1,0 +1,2 @@
+fire_images
+non_fire_images
